@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bài trắc nghiệm định hướng ứng viên</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1020px;
+            margin: 0 auto;
+            padding: 24px;
+            background: #f6f7fb;
+            color: #1f2937;
+        }
+        .card {
+            background: #fff;
+            border-radius: 14px;
+            padding: 18px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 18px rgba(0,0,0,0.06);
+        }
+        h1, h2, h3 { margin-top: 0; }
+        .muted { color: #6b7280; }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        input[type="text"], input[type="email"] {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 10px;
+            box-sizing: border-box;
+        }
+        .question {
+            margin-bottom: 18px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .question:last-child {
+            border-bottom: none;
+        }
+        .qid {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: #3730a3;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+        label.option {
+            display: block;
+            margin: 8px 0;
+            padding: 10px 12px;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        button {
+            padding: 12px 18px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-right: 8px;
+            font-weight: bold;
+        }
+        .primary {
+            background: #2563eb;
+            color: white;
+        }
+        .secondary {
+            background: #e5e7eb;
+            color: #111827;
+        }
+        .score {
+            font-size: 42px;
+            font-weight: 800;
+            color: #1d4ed8;
+            margin: 8px 0 12px;
+        }
+        .badge {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: #ecfeff;
+            color: #155e75;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+        .axis-box {
+            padding: 12px;
+            border-radius: 12px;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            margin-bottom: 10px;
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+        ul {
+            margin-top: 8px;
+            padding-left: 20px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            border: 1px solid #e5e7eb;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background: #f3f4f6;
+        }
+        @media (max-width: 768px) {
+            .meta-grid, .grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Bài trắc nghiệm định hướng ứng viên</h1>
+        <p class="muted">
+            Bài này dùng để ghi nhận một vài xu hướng về cách hòa nhập, cách làm việc và định hướng phát triển.
+            Không có đáp án đúng/sai tuyệt đối. Hãy chọn phương án gần với mình hơn.
+        </p>
+
+        <div class="meta-grid">
+            <div>
+                <label>Họ tên (không bắt buộc)</label>
+                <input type="text" id="name" placeholder="Nguyễn Văn A" />
+            </div>
+            <div>
+                <label>Email (không bắt buộc)</label>
+                <input type="email" id="email" placeholder="abc@example.com" />
+            </div>
+        </div>
+    </div>
+
+    <form id="test-form" class="card">
+        <h2>Câu hỏi</h2>
+        <div id="questions"></div>
+        <button type="submit" class="primary">Nộp bài và phân tích</button>
+        <button type="button" id="load-stats" class="secondary">Xem thống kê tổng hợp</button>
+    </form>
+
+    <div id="result" class="card" style="display:none;"></div>
+    <div id="stats" class="card" style="display:none;"></div>
+
+    <script>
+        let QUESTIONS = [];
+
+        async function loadQuestions() {
+            const res = await fetch("/api/questions");
+            const data = await res.json();
+            QUESTIONS = data.questions;
+            renderQuestions();
+        }
+
+        function renderQuestions() {
+            const container = document.getElementById("questions");
+            container.innerHTML = QUESTIONS.map(q => `
+                <div class="question">
+                    <div class="qid">Câu ${q.id}</div>
+                    <div><strong>${q.text}</strong></div>
+                    ${q.options.map(opt => `
+                        <label class="option">
+                            <input type="radio" name="q_${q.id}" value="${opt.value}" />
+                            ${opt.value}. ${opt.text}
+                        </label>
+                    `).join("")}
+                </div>
+            `).join("");
+        }
+
+        function collectAnswers() {
+            const answers = {};
+            for (const q of QUESTIONS) {
+                const selected = document.querySelector(`input[name="q_${q.id}"]:checked`);
+                if (!selected) {
+                    alert(`Bạn chưa trả lời câu ${q.id}.`);
+                    return null;
+                }
+                answers[q.id] = selected.value;
+            }
+            return answers;
+        }
+
+        function renderResult(result) {
+            const container = document.getElementById("result");
+            container.style.display = "block";
+
+            const dimensionsHtml = Object.values(result.dimensions).map(d => `
+                <div class="axis-box">
+                    <strong>${d.name}</strong><br/>
+                    Điểm: <strong>${d.score}/100</strong> · Mức: <strong>${d.band}</strong> · Nội bộ: ${d.raw_positive}/${d.total_questions}<br/>
+                    <span class="muted">${d.note}</span>
+                </div>
+            `).join("");
+
+            const strengthsHtml = result.strengths.map(x => `<li>${x}</li>`).join("");
+            const watchoutsHtml = result.watchouts.map(x => `<li>${x}</li>`).join("");
+            const rolesHtml = result.role_matches.map(x => `<li>${x}</li>`).join("");
+            const interviewHtml = result.interview_questions.map(x => `<li>${x}</li>`).join("");
+
+            container.innerHTML = `
+                <h2>Kết quả phân tích</h2>
+                <div class="badge">${result.profile_title}</div>
+                <div class="score">${result.overall_fit}/100</div>
+                <p><strong>Mức độ phù hợp:</strong> ${result.fit_level}</p>
+                <p class="muted">${result.summary}</p>
+
+                <h3>Phân tích theo từng góc nhìn</h3>
+                ${dimensionsHtml}
+
+                <div class="grid-2">
+                    <div class="axis-box">
+                        <h3>Điểm mạnh nổi bật</h3>
+                        <ul>${strengthsHtml}</ul>
+                    </div>
+                    <div class="axis-box">
+                        <h3>Điểm cần kiểm chứng thêm</h3>
+                        <ul>${watchoutsHtml}</ul>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="axis-box">
+                        <h3>Hướng vai trò gợi ý</h3>
+                        <ul>${rolesHtml}</ul>
+                    </div>
+                    <div class="axis-box">
+                        <h3>Câu hỏi nên hỏi tiếp khi phỏng vấn</h3>
+                        <ul>${interviewHtml}</ul>
+                    </div>
+                </div>
+
+                <p class="muted">
+                    Gợi ý sử dụng: xem đây là dữ liệu tham khảo để mở câu hỏi phỏng vấn, không nên dùng như kết luận duy nhất.
+                </p>
+            `;
+            container.scrollIntoView({ behavior: "smooth" });
+        }
+
+        function renderStats(stats) {
+            const container = document.getElementById("stats");
+            container.style.display = "block";
+
+            const fitRows = stats.fit_distribution.length
+                ? stats.fit_distribution.map(item => `
+                    <tr>
+                        <td>${item.label}</td>
+                        <td>${item.count}</td>
+                        <td>${item.percent}%</td>
+                    </tr>
+                `).join("")
+                : `<tr><td colspan="3">Chưa có dữ liệu</td></tr>`;
+
+            const dimRows = stats.average_dimensions.length
+                ? stats.average_dimensions.map(item => `
+                    <tr>
+                        <td>${item.name}</td>
+                        <td>${item.score}</td>
+                    </tr>
+                `).join("")
+                : `<tr><td colspan="2">Chưa có dữ liệu</td></tr>`;
+
+            const profileRows = stats.top_profiles.length
+                ? stats.top_profiles.map(item => `
+                    <tr>
+                        <td>${item.label}</td>
+                        <td>${item.count}</td>
+                        <td>${item.percent}%</td>
+                    </tr>
+                `).join("")
+                : `<tr><td colspan="3">Chưa có dữ liệu</td></tr>`;
+
+            container.innerHTML = `
+                <h2>Thống kê tổng hợp</h2>
+                <p><strong>Tổng số lượt làm:</strong> ${stats.total_submissions}</p>
+                <p><strong>Điểm phù hợp trung bình:</strong> ${stats.average_overall_fit}/100</p>
+
+                <h3>Phân bố mức độ phù hợp</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Mức</th>
+                            <th>Số lượng</th>
+                            <th>Tỷ lệ</th>
+                        </tr>
+                    </thead>
+                    <tbody>${fitRows}</tbody>
+                </table>
+
+                <h3>Điểm trung bình theo từng góc nhìn</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Góc nhìn</th>
+                            <th>Điểm trung bình</th>
+                        </tr>
+                    </thead>
+                    <tbody>${dimRows}</tbody>
+                </table>
+
+                <h3>Nhóm chân dung xuất hiện nhiều</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Chân dung</th>
+                            <th>Số lượng</th>
+                            <th>Tỷ lệ</th>
+                        </tr>
+                    </thead>
+                    <tbody>${profileRows}</tbody>
+                </table>
+            `;
+
+            container.scrollIntoView({ behavior: "smooth" });
+        }
+
+        document.getElementById("test-form").addEventListener("submit", async function (e) {
+            e.preventDefault();
+
+            const answers = collectAnswers();
+            if (!answers) return;
+
+            const payload = {
+                name: document.getElementById("name").value.trim(),
+                email: document.getElementById("email").value.trim(),
+                answers: answers
+            };
+
+            const res = await fetch("/api/submit", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                alert(data.error || "Có lỗi xảy ra.");
+                return;
+            }
+
+            renderResult(data.result);
+        });
+
+        document.getElementById("load-stats").addEventListener("click", async function () {
+            const res = await fetch("/api/stats");
+            const data = await res.json();
+            renderStats(data);
+        });
+
+        loadQuestions();
+    </script>
+</body>
+</html>
